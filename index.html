@@ -1,31 +1,84 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-    <title>恋食光 - 情侣餐厅点餐 App</title>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <title>恋食光 - 情侣餐厅点餐 App</title>
 
-    <!-- PWA Meta Tags -->
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="恋食光" />
-    <meta name="theme-color" content="#ff3b6e" />
-    <link rel="manifest" href="/manifest.json" />
+  <!-- PWA Meta -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="恋食光" />
+  <meta name="theme-color" content="#ff3b6e" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icons/icon.svg" />
 
-    <!-- Apple Touch Icon (emoji-based fallback) -->
-    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23ff3b6e' width='100' height='100' rx='20'/><text x='50' y='68' font-size='52' text-anchor='middle' fill='white'>💕</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-    <script>
-      if ("serviceWorker" in navigator) {
+  <!-- 启动过渡画面样式（内联，立即渲染） -->
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    #splash {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #ff6b81 0%, #ff2d55 100%);
+      color: #fff; font-family: -apple-system, "PingFang SC", sans-serif;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+    #splash.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-icon {
+      width: 80px; height: 80px; border-radius: 22px;
+      background: rgba(255,255,255,0.2);
+      display: grid; place-items: center;
+      font-size: 40px; margin-bottom: 20px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    }
+    .splash-title { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .splash-subtitle { font-size: 15px; opacity: 0.8; margin-bottom: 36px; font-weight: 500; }
+    .splash-spinner {
+      width: 28px; height: 28px;
+      border: 3px solid rgba(255,255,255,0.25);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <!-- 启动过渡画面 -->
+  <div id="splash">
+    <div class="splash-icon">💄</div>
+    <div class="splash-title">恋食光</div>
+    <div class="splash-subtitle">两个人的专属小食堂</div>
+    <div class="splash-spinner"></div>
+  </div>
+
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+
+  <!-- 注册 Service Worker -->
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
         navigator.serviceWorker.register("/sw.js");
+      });
+    }
+
+    // 暴露隐藏启动画面的函数，给 main.jsx 调用
+    window.hideSplash = function() {
+      const el = document.getElementById("splash");
+      if (el) {
+        el.classList.add("hidden");
+        // 完全移除 DOM 元素，释放内存
+        setTimeout(() => el.remove(), 600);
       }
-    </script>
-  </body>
+    };
+
+    // 后备：5 秒后强制隐藏（防止 React 加载失败导致画面卡死）
+    setTimeout(window.hideSplash, 5000);
+  </script>
+</body>
 </html>

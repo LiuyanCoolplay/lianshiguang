@@ -1,36 +1,48 @@
-const CACHE = "love-dining-v1";
-const urlsToCache = [
-  "/",
-  "/index.html",
-  "/manifest.json",
-];
+const CACHE_NAME = "love-dining-v1";
 
+// 安装时预缓存应用壳
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(urlsToCache))
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll(["/", "/index.html", "/manifest.json"]);
+    })
   );
   self.skipWaiting();
 });
 
+// 激活时清除旧缓存
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((keys) => {
+      return Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      );
+    })
   );
   self.clients.claim();
 });
 
+// 缓存优先，网络更新策略
 self.addEventListener("fetch", (event) => {
+  // 只缓存 GET 请求
+  if (event.request.method !== "GET") return;
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request).then((response) => {
-        if (response && response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      }).catch(() => cached);
+      const fetchPromise = fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, clone);
+            });
+          }
+          return response;
+        })
+        .catch(() => cached);
+
       return cached || fetchPromise;
     })
   );
