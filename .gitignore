@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+tmp/
+android/.gradle/
+android/app/build/
+ios/App/Pods/
+ios/App/App.xcworkspace/xcuserdata/
+ios/App/build/
+*.ipa
+*.xcarchive
+*.jks
+*.keystore
+local.properties
+capacitor-cordova-ios-plugins/
+capacitor-cordova-android-plugins/

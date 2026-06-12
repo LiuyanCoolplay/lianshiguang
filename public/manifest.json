@@ -1,0 +1,10 @@
+{
+  "name": "恋食光 - Love Dining",
+  "short_name": "恋食光",
+  "description": "情侣专属餐厅点餐App - 两个人的浪漫小餐厅",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#ff3b6e"
+}
