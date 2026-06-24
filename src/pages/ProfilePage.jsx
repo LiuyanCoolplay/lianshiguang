@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { languages } from "../i18n/index.js";
 
-export default function ProfilePage({ role, setRole, orderCount, totalSpent, inviteCode, onRegenerateCode, onOpenDishManager, onLogout, t, lang, onSetLang, themeOverride, onSetTheme, showToast }) {
+export default function ProfilePage({ role, setRole, orderCount, billCount, totalSpent, inviteCode, onRegenerateCode, onOpenDishManager, onLogout, t, lang, onSetLang, themeOverride, onSetTheme, showToast }) {
   const [langOpen, setLangOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
 
@@ -30,7 +30,7 @@ export default function ProfilePage({ role, setRole, orderCount, totalSpent, inv
           </div>
           <div className="stat-divider" />
           <div className="stat-item">
-            <span className="stat-num">{orderCount}</span>
+            <span className="stat-num">{billCount}</span>
             <span className="stat-label">{t.profile.accumulated_meals}</span>
           </div>
           <div className="stat-divider" />

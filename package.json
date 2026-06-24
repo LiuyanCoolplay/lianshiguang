@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "server": "echo Ably\u678f\u53f0\u5df2\u4ee3\u66ff\u670d\u52a1\u7aef, \u65e0\u9700\u542f\u52a8\u672c\u5730\u670d\u52a1",
     "preview": "vite preview"
   },
   "dependencies": {
+    "ably": "^2.22.1",
     "dexie": "^4.4.3",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"

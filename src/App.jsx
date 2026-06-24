@@ -1,12 +1,15 @@
-import { useMemo, useState, useCallback, useEffect, lazy, Suspense } from "react";
+import { useMemo, useState, useCallback, useEffect, useRef, lazy, Suspense } from "react";
 import {
-  getCart, addToCart, updateCartQty, removeFromCart,
+  getCart, addToCart, updateCartQty, removeFromCart, clearCart,
   getOrders, createOrder, updateOrderStatus, getActiveOrder,
-  getBills, createBill, getSetting, setSetting, getAllSettings,
+  getBills, createBill, setSetting, getAllSettings,
   getAllDishes, addDish, updateDish, deleteDish,
-  initInviteCode, getCustomCategories, addCustomCategory,
+  getRoomCode, regenerateRoomCode, getCustomCategories, addCustomCategory,
+  syncRemoteOrder, syncOrderStatus,
 } from "./db.js";
 import { getTranslation } from "./i18n/index.js";
+import { connect, send, on, disconnect } from "./ws.js";
+import { showNotify, requestNotifyPermission } from "./notify.js";
 import Toast from "./components/Toast.jsx";
 import TabBar from "./components/TabBar.jsx";
 
@@ -30,6 +33,7 @@ export default function App() {
   const [activeOrder, setActiveOrder] = useState(null);
   const [bills, setBills] = useState([]);
   const [orderCount, setOrderCount] = useState(0);
+  const [billCount, setBillCount] = useState(0);
   const [totalSpent, setTotalSpent] = useState(0);
   const [role, setRole] = useState("customer");
   const [urgeLeft, setUrgeLeft] = useState(3);
@@ -42,6 +46,9 @@ export default function App() {
   const [lang, setLang] = useState("zh");
   const [customCats, setCustomCats] = useState([]);
   const [themeOverride, setThemeOverride] = useState("auto");
+
+  const roleRef = useRef(role);
+  roleRef.current = role;
 
   useEffect(() => {
     const applyTheme = () => {
@@ -68,6 +75,7 @@ export default function App() {
   }, [themeOverride]);
 
   const t = useMemo(() => getTranslation(lang), [lang]);
+  const notify = t.notify || getTranslation("zh").notify;
 
   const showToast = useCallback((msg, type) => {
     setToast({ msg, type });
@@ -76,10 +84,10 @@ export default function App() {
 
   useEffect(() => {
     (async () => {
-      await initInviteCode();
       const settings = await getAllSettings();
       if (settings.role) setRole(settings.role);
-      if (settings.inviteCode) setInviteCode(settings.inviteCode);
+      const roomCode = await getRoomCode();
+      if (roomCode) setInviteCode(roomCode);
       if (settings.nickname) setNickname(settings.nickname);
       if (settings.isLoggedIn === "true") setIsAuthenticated(true);
       if (settings.lang) setLang(settings.lang);
@@ -94,6 +102,7 @@ export default function App() {
       if (activeOrd) setActiveOrder(activeOrd);
       const allBills = await getBills();
       setBills(allBills);
+      setBillCount(allBills.length);
       const allOrders = await getOrders();
       setOrderCount(allOrders.length);
       const spent = allBills.reduce((s, b) => s + (b.total || 0), 0);
@@ -101,6 +110,56 @@ export default function App() {
       setLoading(false);
     })();
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !inviteCode) return;
+
+    connect(inviteCode);
+    requestNotifyPermission();
+
+    const refreshActiveOrder = async () => {
+      const ord = await getActiveOrder();
+      setActiveOrder(ord);
+    };
+
+    const unsubs = [
+      on("order-placed", async (data) => {
+        if (roleRef.current !== "chef" || !data?.order) return;
+        const order = await syncRemoteOrder(data.order);
+        setActiveOrder(order);
+        setOrderCount(prev => prev + 1);
+        showNotify(notify.order_placed, { body: `¥${order.totalAmount}` });
+        showToast(t.toast.ordered, "success");
+        setActiveTab("order");
+      }),
+      on("order-accepted", async (data) => {
+        if (roleRef.current !== "customer") return;
+        const updated = await syncOrderStatus(data?.clientId, "cooking");
+        if (updated) setActiveOrder(updated);
+        else await refreshActiveOrder();
+        showNotify(notify.order_accepted);
+        showToast(t.toast.accepted, "success");
+      }),
+      on("order-completed", async (data) => {
+        if (roleRef.current !== "customer") return;
+        const updated = await syncOrderStatus(data?.clientId, "done");
+        if (updated) setActiveOrder(updated);
+        else await refreshActiveOrder();
+        showNotify(notify.order_completed);
+        showToast(t.toast.completed, "success");
+      }),
+      on("order-settled", async () => {
+        if (roleRef.current !== "customer") return;
+        setActiveOrder(null);
+        showNotify(notify.order_settled);
+      }),
+    ];
+
+    return () => {
+      unsubs.forEach((off) => off());
+      disconnect();
+    };
+  }, [isAuthenticated, inviteCode, t, showToast]);
 
   const handleAddToCart = useCallback(async (dish) => {
     const updated = await addToCart(dish);
@@ -111,6 +170,11 @@ export default function App() {
   const handleRemoveFromCart = useCallback(async (id) => {
     const updated = await removeFromCart(id);
     setCart(updated);
+  }, []);
+
+  const handleClearCart = useCallback(async () => {
+    await clearCart();
+    setCart([]);
   }, []);
 
   const handleUpdateCartQty = useCallback(async (id, qty) => {
@@ -125,6 +189,7 @@ export default function App() {
     setActiveOrder(order);
     setOrderCount(prev => prev + 1);
     setActiveTab("order");
+    send("order-placed", { order });
     showToast(t.toast.ordered, "success");
   }, [cart, showToast, t]);
 
@@ -142,6 +207,9 @@ export default function App() {
       action === "complete" ? t.toast.completed : t.toast.rejected,
       "success"
     );
+    const payload = { clientId: activeOrder.clientId };
+    if (action === "accept") send("order-accepted", payload);
+    if (action === "complete") send("order-completed", payload);
   }, [activeOrder, showToast, t]);
 
   const handleSettle = useCallback(async (splitType, note) => {
@@ -149,9 +217,11 @@ export default function App() {
     await createBill(activeOrder.rowId, activeOrder.totalAmount, splitType, note);
     const allBills = await getBills();
     setBills(allBills);
+    setBillCount(allBills.length);
     const spent = allBills.reduce((s, b) => s + (b.total || 0), 0);
     setTotalSpent(spent);
     await updateOrderStatus(activeOrder.rowId, "done");
+    send("order-settled", { clientId: activeOrder.clientId });
     setActiveOrder(null);
     showToast(t.toast.settled, "success");
   }, [activeOrder, showToast, t]);
@@ -174,8 +244,9 @@ export default function App() {
     showToast(t.toast.deleted, "success");
   }, [showToast, t]);
 
-  const handleLogin = useCallback(async (name) => {
+  const handleLogin = useCallback(async (name, code) => {
     setNickname(name);
+    if (code) setInviteCode(code);
     await setSetting("isLoggedIn", "true");
     setIsAuthenticated(true);
     showToast(`${t.toast.welcome} ${name}!`, "success");
@@ -184,7 +255,7 @@ export default function App() {
   const handleLogout = useCallback(async () => {
     await setSetting("isLoggedIn", "false");
     setIsAuthenticated(false);
-    setNickname("");
+    disconnect();
     showToast(t.toast.logged_out, "success");
   }, [showToast, t]);
 
@@ -211,10 +282,11 @@ export default function App() {
   }, [showToast, t]);
 
   const handleRegenerateCode = useCallback(async () => {
-    await initInviteCode();
-    const code = await getSetting("inviteCode");
+    const code = await regenerateRoomCode();
     setInviteCode(code);
-    try { await navigator.clipboard.writeText(code); } catch(e) {}
+    disconnect();
+    connect(code);
+    try { await navigator.clipboard.writeText(code); } catch (e) {}
     showToast(t.profile.regenerated, "success");
   }, [showToast, t]);
 
@@ -225,13 +297,13 @@ export default function App() {
       <Toast msg={toast?.msg} type={toast?.type} />
       <Suspense fallback={PAGE_LOADING}>
         {!isAuthenticated ? (
-          <LoginPage role={role} setRole={handleSetRole} onLogin={handleLogin} savedInviteCode={inviteCode} t={t} showToast={showToast} />
+          <LoginPage role={role} setRole={handleSetRole} onLogin={handleLogin} t={t} showToast={showToast} />
         ) : (
           <>
-            {activeTab === "menu" && <MenuPage dishes={dishes} cart={cart} onAdd={handleAddToCart} onRemove={handleRemoveFromCart} onUpdateQty={handleUpdateCartQty} onOrder={handleOrder} onManageDishes={() => setDishManagerOpen(true)} role={role} nickname={nickname} t={t} customCats={customCats} />}
+            {activeTab === "menu" && <MenuPage dishes={dishes} cart={cart} onAdd={handleAddToCart} onRemove={handleRemoveFromCart} onClearCart={handleClearCart} onUpdateQty={handleUpdateCartQty} onOrder={handleOrder} onManageDishes={() => setDishManagerOpen(true)} role={role} nickname={nickname} t={t} customCats={customCats} />}
             {activeTab === "order" && <OrderPage activeOrder={activeOrder} role={role} urgeLeft={urgeLeft} setUrgeLeft={setUrgeLeft} onChefAction={handleChefAction} t={t} />}
             {activeTab === "bill" && <BillPage activeOrder={activeOrder} bills={bills} onSettle={handleSettle} t={t} />}
-            {activeTab === "me" && <ProfilePage role={role} setRole={handleSetRole} orderCount={orderCount} totalSpent={totalSpent} inviteCode={inviteCode} onRegenerateCode={handleRegenerateCode} onOpenDishManager={() => setDishManagerOpen(true)} onLogout={handleLogout} t={t} lang={lang} onSetLang={handleSetLang} themeOverride={themeOverride} onSetTheme={handleSetTheme} showToast={showToast} />}
+            {activeTab === "me" && <ProfilePage role={role} setRole={handleSetRole} orderCount={orderCount} billCount={billCount} totalSpent={totalSpent} inviteCode={inviteCode} onRegenerateCode={handleRegenerateCode} onOpenDishManager={() => setDishManagerOpen(true)} onLogout={handleLogout} t={t} lang={lang} onSetLang={handleSetLang} themeOverride={themeOverride} onSetTheme={handleSetTheme} showToast={showToast} />}
           </>
         )}
       </Suspense>

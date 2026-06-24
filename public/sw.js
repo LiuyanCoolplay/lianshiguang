@@ -47,3 +47,17 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+
+// 点击通知时聚焦到应用
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const urlToOpen = new URL("/", self.location.origin).href;
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientsList) => {
+      if (clientsList.length > 0) {
+        return clientsList[0].focus();
+      }
+      return clients.openWindow(urlToOpen);
+    })
+  );
+});

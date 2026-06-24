@@ -1,14 +1,24 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
-  verifyInviteCode, setSetting, getSetting, initInviteCode,
+  verifyInviteCode, setSetting, getSetting, getRoomCode,
+  createRoomCode, joinRoomCode,
 } from "../db.js";
 
-export default function LoginPage({ role, setRole, onLogin, savedInviteCode, t, showToast }) {
+export default function LoginPage({ role, setRole, onLogin, t, showToast }) {
   const [nickname, setNickname] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [newCode, setNewCode] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      const name = await getSetting("nickname");
+      if (name) setNickname(name);
+      const code = await getRoomCode();
+      if (code) setInviteCode(code);
+    })();
+  }, []);
 
   const handleEnter = async () => {
     setError("");
@@ -16,13 +26,15 @@ export default function LoginPage({ role, setRole, onLogin, savedInviteCode, t, 
     if (!inviteCode.trim()) { setError(t.login.error_empty_code); return; }
     const valid = await verifyInviteCode(inviteCode);
     if (!valid) { setError(t.login.error_invalid_code); return; }
+    const joined = await joinRoomCode(inviteCode);
+    if (!joined) { setError(t.login.error_invalid_code); return; }
+    const code = inviteCode.trim().toUpperCase();
     await setSetting("nickname", nickname.trim());
-    onLogin(nickname.trim());
+    onLogin(nickname.trim(), code);
   };
 
   const handleCreateRoom = async () => {
-    await initInviteCode();
-    const code = await getSetting("inviteCode");
+    const code = await createRoomCode();
     setNewCode(code);
   };
 

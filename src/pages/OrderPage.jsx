@@ -1,5 +1,3 @@
-const statusLabels = { waiting: "待接单", cooking: "烹饪中", done: "已完成" };
-
 export default function OrderPage({ activeOrder, role, urgeLeft, setUrgeLeft, onChefAction, t }) {
   if (!activeOrder) {
     return (
@@ -22,6 +20,7 @@ export default function OrderPage({ activeOrder, role, urgeLeft, setUrgeLeft, on
 
   const isActive = activeOrder.status === "waiting" || activeOrder.status === "cooking";
   const step = activeOrder.status === "waiting" ? 0 : activeOrder.status === "cooking" ? 1 : 2;
+  const statusLabel = t.order.status[activeOrder.status] || activeOrder.status;
 
   return (
     <div className="page-body">
@@ -31,7 +30,7 @@ export default function OrderPage({ activeOrder, role, urgeLeft, setUrgeLeft, on
             <span className="label">{t.order.title}</span>
           </div>
           <div className="nav-right">
-            <span className={`status-badge ${activeOrder.status}`}>{statusLabels[activeOrder.status] || activeOrder.status}</span>
+            <span className={`status-badge ${activeOrder.status}`}>{statusLabel}</span>
           </div>
         </div>
       </header>
@@ -53,11 +52,12 @@ export default function OrderPage({ activeOrder, role, urgeLeft, setUrgeLeft, on
           </div>
           <p style={{color:"var(--muted)", fontSize:14, textAlign:"center"}}>
             {activeOrder.status === "waiting" && t.order.progress.waiting}
-            {activeOrder.status === "cooking" && t.order.progress.waiting}
+            {activeOrder.status === "cooking" && t.order.progress.cooking}
             {activeOrder.status === "done" && t.order.progress.done}
           </p>
           <p style={{color:"var(--muted)", fontSize:13, textAlign:"center", marginTop:4}}>
             {activeOrder.status === "waiting" && t.order.progress.waiting_desc}
+            {activeOrder.status === "cooking" && t.order.progress.cooking_desc}
             {activeOrder.status === "done" && t.order.progress.done_desc}
           </p>
         </div>

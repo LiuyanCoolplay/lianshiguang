@@ -10,7 +10,7 @@ function DishVisual({ color, image }) {
   );
 }
 
-export default function MenuPage({ dishes, cart, onAdd, onRemove, onUpdateQty, onOrder, onManageDishes, role, nickname, t, customCats }) {
+export default function MenuPage({ dishes, cart, onAdd, onRemove, onClearCart, onUpdateQty, onOrder, onManageDishes, role, nickname, t, customCats }) {
   const [activeCat, setActiveCat] = useState("推荐");
   const [search, setSearch] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
@@ -34,7 +34,11 @@ export default function MenuPage({ dishes, cart, onAdd, onRemove, onUpdateQty, o
     let list = activeCat === "推荐" ? dishes : dishes.filter(d => d.category === activeCat);
     if (search.trim()) {
       const s = search.trim().toLowerCase();
-      list = list.filter(d => d.name.toLowerCase().includes(s) || d.desc.toLowerCase().includes(s) || d.category.toLowerCase().includes(s));
+      list = list.filter(d =>
+        d.name.toLowerCase().includes(s) ||
+        (d.desc || "").toLowerCase().includes(s) ||
+        (d.category || "").toLowerCase().includes(s)
+      );
     }
     return list;
   }, [activeCat, search, dishes]);
@@ -50,7 +54,7 @@ export default function MenuPage({ dishes, cart, onAdd, onRemove, onUpdateQty, o
             <div className={role === "chef" ? "avatar blue" : "avatar"}>{role === "chef" ? "厨" : "顾"}</div>
             <div className="user-chip-text">
               <span className="user-chip-sub">{role === "chef" ? t.login.role_chef_desc : t.login.role_customer_desc}</span>
-              <span className="user-chip-name">{nickname || "食客"} {role === "chef" ? "掌勺中" : "点餐中"}</span>
+              <span className="user-chip-name">{nickname || t.menu.guest} {role === "chef" ? t.menu.chef_cooking : t.menu.customer_ordering}</span>
             </div>
           </div>
           <span className="online-dot" />
@@ -66,7 +70,7 @@ export default function MenuPage({ dishes, cart, onAdd, onRemove, onUpdateQty, o
             </svg>
             <input placeholder={t.menu.search_placeholder} value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <button className="menu-manage-btn" onClick={onManageDishes}>管理</button>
+          <button className="menu-manage-btn" onClick={onManageDishes}>{t.menu.manage}</button>
         </div>
       </header>
 
@@ -105,7 +109,7 @@ export default function MenuPage({ dishes, cart, onAdd, onRemove, onUpdateQty, o
                     <div className="dish-meta">
                       <span className="price">¥{d.price}</span>
                       {inCart ? (
-                        <span className="in-cart-badge">已在购物车 ×{inCart.qty}</span>
+                        <span className="in-cart-badge">{t.menu.in_cart} ×{inCart.qty}</span>
                       ) : (
                         <button className="btn-add" onClick={e => { e.stopPropagation(); onAdd(d); }}>+</button>
                       )}
@@ -118,16 +122,16 @@ export default function MenuPage({ dishes, cart, onAdd, onRemove, onUpdateQty, o
         )}
       </div>
 
-      <div className={`cart-bar${count > 0 ? " clickable" : ""}`} onClick={count > 0 ? () => setCartOpen(true) : undefined}>
+      {count > 0 && <div className="cart-bar clickable" onClick={() => setCartOpen(true)}>
         <div className="cart-bar-info">
           <div className="cart-bar-left">
             <div className="cart-icon">🛒</div>
-            <strong>{count > 0 ? `${count} 件` : t.menu.empty_cart}</strong>
+            <strong>{count} {t.menu.cart_items}</strong>
           </div>
-          <span className="cart-total">{count > 0 ? `¥${total}` : ""}</span>
+          <span className="cart-total">¥{total}</span>
         </div>
-        <button className="btn-order" disabled={count === 0} onClick={onOrder}>{t.menu.place_order}</button>
-      </div>
+        <button className="btn-order" disabled={count === 0} onClick={(e) => { e.stopPropagation(); onOrder(); }}>{t.menu.place_order}</button>
+      </div>}
 
       {/* Cart Drawer */}
       {cartOpen && (
@@ -137,7 +141,7 @@ export default function MenuPage({ dishes, cart, onAdd, onRemove, onUpdateQty, o
             <div className="drawer-handle" />
             <div className="drawer-header">
               <h3>{t.menu.cart}</h3>
-              <button className="drawer-clear" onClick={() => { cart.forEach(i => onRemove(i.rowId)); }}>{t.menu.clear}</button>
+              <button className="drawer-clear" onClick={() => onClearCart()}>{t.menu.clear}</button>
             </div>
             <div className="drawer-body">
               {cart.map(item => (

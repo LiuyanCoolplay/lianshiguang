@@ -60,6 +60,12 @@ const translations = {
       place_order: "下单",
       cart: "购物车",
       clear: "清空",
+      manage: "管理",
+      cart_items: "件",
+      guest: "食客",
+      chef_cooking: "掌勺中",
+      customer_ordering: "点餐中",
+      in_cart: "已在购物车",
       categories: {
         recommend: "推荐",
         hot: "热菜",
@@ -80,8 +86,10 @@ const translations = {
       },
       progress: {
         waiting: "专属厨师的出餐进度",
+        cooking: "厨师正在用心烹饪",
         done: "订单已完成",
         waiting_desc: "厨师收到后会同步更新状态。",
+        cooking_desc: "稍等片刻，美味即将上桌。",
         done_desc: "去看看账单完成结算吧！",
       },
       order_detail: "订单明细",
@@ -182,6 +190,12 @@ const translations = {
       settled: "结算完成！",
       logged_out: "已退出登录",
     },
+    notify: {
+      order_placed: "收到新订单",
+      order_accepted: "厨师已接单",
+      order_completed: "出餐完成",
+      order_settled: "账单已结算",
+    },
   },
   en: {
     app_name: "Love Dining",
@@ -228,6 +242,12 @@ const translations = {
       place_order: "Place Order",
       cart: "Cart",
       clear: "Clear",
+      manage: "Manage",
+      cart_items: "items",
+      guest: "Guest",
+      chef_cooking: "Cooking",
+      customer_ordering: "Ordering",
+      in_cart: "In cart",
       categories: {
         recommend: "Recommended",
         hot: "Hot Dishes",
@@ -248,8 +268,10 @@ const translations = {
       },
       progress: {
         waiting: "Chef's cooking progress",
+        cooking: "Chef is cooking your order",
         done: "Order completed",
         waiting_desc: "Chef will update when received.",
+        cooking_desc: "Hang tight, your meal is on the way.",
         done_desc: "Go to billing to settle up!",
       },
       order_detail: "Order Details",
@@ -349,6 +371,12 @@ const translations = {
       rejected: "Rejected back to waiting",
       settled: "Settlement completed!",
       logged_out: "Logged out",
+    },
+    notify: {
+      order_placed: "New order received",
+      order_accepted: "Chef accepted your order",
+      order_completed: "Order is ready",
+      order_settled: "Bill settled",
     },
   },
   es: {
@@ -1698,11 +1726,20 @@ const translations = {
 };
 
 export function getTranslation(lang) {
-  if (lang === "zh") return translations.zh;
-  if (lang === "en") return translations.en;
+  const base = translations.zh;
+  if (lang === "zh") return base;
   const target = translations[lang];
-  if (!target) return translations.zh;
-  // 如果有完整翻译(包含menu段)直接返回，否则回退中文
-  if (target.menu) return target;
-  return translations.zh;
+  if (!target?.menu) return base;
+  return {
+    ...base,
+    ...target,
+    menu: { ...base.menu, ...target.menu },
+    order: {
+      ...base.order,
+      ...target.order,
+      status: { ...base.order.status, ...target.order?.status },
+      progress: { ...base.order.progress, ...target.order?.progress },
+    },
+    notify: { ...base.notify, ...target.notify },
+  };
 }
